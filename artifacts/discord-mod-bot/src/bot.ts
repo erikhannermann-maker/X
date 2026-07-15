@@ -60,16 +60,11 @@ async function handleMessage(message: Message) {
   const displayName = message.member?.displayName ?? message.author.username;
 
   try {
-    // Try to delete the original — works if bot has Manage Messages
+    // Try to delete the original silently — works if bot has Manage Messages
     try {
       await message.delete();
-      // If delete succeeded, repost the censored version attributed to the user
-      await channel.send(`**${displayName}:** ${censored}`);
     } catch {
-      // No delete permission — reply with censored version as a warning instead
-      await message.reply(
-        `⚠️ Your message contained inappropriate language:\n> ${censored}`
-      );
+      // No delete permission — do nothing, just log it
     }
 
     console.log(
