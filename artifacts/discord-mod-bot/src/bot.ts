@@ -17,6 +17,15 @@ if (!TOKEN) {
   process.exit(1);
 }
 
+// ── Crash-Resistenz ──────────────────────────────────────────────────────────
+process.on("uncaughtException", (err) => {
+  console.error(`[${new Date().toISOString()}] Uncaught exception (bot bleibt online):`, err);
+});
+process.on("unhandledRejection", (reason) => {
+  console.error(`[${new Date().toISOString()}] Unhandled rejection (bot bleibt online):`, reason);
+});
+// ─────────────────────────────────────────────────────────────────────────────
+
 const filter = buildFilter();
 
 // Cache webhooks per channel so we don't recreate them on every message
@@ -57,7 +66,6 @@ async function handleMessage(message: Message) {
   const censored = censorText(original, filter);
 
   const channel = message.channel as TextChannel;
-  const displayName = message.member?.displayName ?? message.author.username;
 
   try {
     // Delete the original message
@@ -84,24 +92,61 @@ async function handleMessage(message: Message) {
   }
 }
 
-const client = new Client({
-  intents: [
-    GatewayIntentBits.Guilds,
-    GatewayIntentBits.GuildMessages,
-    GatewayIntentBits.MessageContent,
-  ],
-  partials: [Partials.Message, Partials.Channel],
-});
+function createClient() {
+  const client = new Client({
+    intents: [
+      GatewayIntentBits.Guilds,
+      GatewayIntentBits.GuildMessages,
+      GatewayIntentBits.MessageContent,
+    ],
+    partials: [Partials.Message, Partials.Channel],
+  });
 
-client.once(Events.ClientReady, (c) => {
-  console.log(`✅ AutoMod bot ready — logged in as ${c.user.tag}`);
-  console.log(`Monitoring ${c.guilds.cache.size} server(s)`);
-});
+  client.once(Events.ClientReady, (c) => {
+    console.log(`[${new Date().toISOString()}] ✅ AutoMod Bot online — ${c.user.tag} | ${c.guilds.cache.size} Server`);
+  });
 
-client.on(Events.MessageCreate, handleMessage);
+  client.on(Events.MessageCreate, handleMessage);
 
-client.on(Events.Error, (err) => {
-  console.error("Discord client error:", err);
-});
+  client.on(Events.Error, (err) => {
+    console.error(`[${new Date().toISOString()}] Discord Fehler (bot bleibt online):`, err);
+  });
 
-client.login(TOKEN);
+  // Reconnect bei Verbindungsabbruch
+  client.on(Events.ShardDisconnect, (event, shardId) => {
+    console.warn(`[${new Date().toISOString()}] Shard ${shardId} getrennt (code ${event.code}) — discord.js verbindet automatisch neu`);
+  });
+
+  client.on(Events.ShardReconnecting, (shardId) => {
+    console.log(`[${new Date().toISOString()}] Shard ${shardId} verbindet neu...`);
+  });
+
+  client.on(Events.ShardResume, (shardId) => {
+    console.log(`[${new Date().toISOString()}] Shard ${shardId} wieder verbunden ✅`);
+  });
+
+  return client;
+}
+
+async function start() {
+  let retryDelay = 5000;
+  while (true) {
+    const client = createClient();
+    try {
+      await client.login(TOKEN);
+      // Wenn login() resolved, läuft der Bot — warte auf Fehler
+      await new Promise<void>((_, reject) => {
+        client.once(Events.Error, reject);
+        // Falls der Prozess nie stirbt, Promise bleibt offen — das ist gewollt
+      });
+    } catch (err) {
+      console.error(`[${new Date().toISOString()}] Login fehlgeschlagen, versuche in ${retryDelay / 1000}s erneut:`, err);
+    } finally {
+      try { client.destroy(); } catch {}
+    }
+    await new Promise((r) => setTimeout(r, retryDelay));
+    retryDelay = Math.min(retryDelay * 2, 60_000); // max 60s
+  }
+}
+
+start();
