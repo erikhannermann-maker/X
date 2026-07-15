@@ -41,7 +41,7 @@ function saveProgress(current: number) {
   );
 }
 
-async function sendMessage(content: string): Promise<{ retryAfter?: number }> {
+async function sendMessage(content: string): Promise<{ retryAfter?: number; delayMs?: number }> {
   const res = await fetch(
     `https://discord.com/api/v10/channels/${CHANNEL_ID}/messages`,
     {
@@ -55,7 +55,6 @@ async function sendMessage(content: string): Promise<{ retryAfter?: number }> {
   );
 
   if (res.status === 429) {
-    // Rate limited
     const body = await res.json() as { retry_after?: number };
     const retryAfter = (body.retry_after ?? 1) * 1000;
     return { retryAfter };
@@ -66,15 +65,16 @@ async function sendMessage(content: string): Promise<{ retryAfter?: number }> {
     throw new Error(`Discord API error ${res.status}: ${body}`);
   }
 
-  // Check remaining rate limit
   const remaining = parseInt(res.headers.get("x-ratelimit-remaining") ?? "1");
   const resetAfter = parseFloat(res.headers.get("x-ratelimit-reset-after") ?? "0");
 
   if (remaining === 0) {
-    return { retryAfter: Math.ceil(resetAfter * 1000) + 50 };
+    // Bucket exhausted — wait for reset
+    return { delayMs: Math.ceil(resetAfter * 1000) + 50 };
   }
 
-  return {};
+  // Still have quota — minimal delay
+  return { delayMs: 50 };
 }
 
 function sleep(ms: number): Promise<void> {
@@ -127,8 +127,8 @@ async function main() {
 
       current++;
 
-      // ~1 message per second to stay within Discord rate limits
-      await sleep(1100);
+      // Adaptive delay — use bucket reset time when exhausted, minimal otherwise
+      await sleep(result.delayMs ?? 50);
     } catch (err) {
       console.error(`Error sending ${current}:`, err);
       saveProgress(current);
