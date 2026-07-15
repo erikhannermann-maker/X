@@ -57,22 +57,19 @@ async function handleMessage(message: Message) {
   const censored = censorText(original, filter);
 
   const channel = message.channel as TextChannel;
+  const displayName = message.member?.displayName ?? message.author.username;
 
   try {
-    // Delete the original message
-    await message.delete();
-
-    // Try to re-post via webhook so it looks like it came from the user
-    const webhook = await getOrCreateWebhook(channel);
-    if (webhook) {
-      await webhook.send({
-        content: censored,
-        username: message.member?.displayName ?? message.author.username,
-        avatarURL: message.author.displayAvatarURL(),
-      });
-    } else {
-      // Fallback: bot posts with attribution
-      await channel.send(`**${message.member?.displayName ?? message.author.username}:** ${censored}`);
+    // Try to delete the original — works if bot has Manage Messages
+    try {
+      await message.delete();
+      // If delete succeeded, repost the censored version attributed to the user
+      await channel.send(`**${displayName}:** ${censored}`);
+    } catch {
+      // No delete permission — reply with censored version as a warning instead
+      await message.reply(
+        `⚠️ Your message contained inappropriate language:\n> ${censored}`
+      );
     }
 
     console.log(
