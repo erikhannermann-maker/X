@@ -230,6 +230,22 @@ importers:
         specifier: ~5.9.3
         version: 5.9.3
 
+  artifacts/discord-levelup-bot:
+    dependencies:
+      discord.js:
+        specifier: ^14.21.0
+        version: 14.26.5
+      tsx:
+        specifier: ^4.19.4
+        version: 4.23.0
+    devDependencies:
+      '@types/node':
+        specifier: ^24.0.0
+        version: 24.13.3
+      typescript:
+        specifier: ~5.9.3
+        version: 5.9.3
+
   artifacts/discord-mod-bot:
     dependencies:
       discord.js:
