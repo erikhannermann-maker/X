@@ -1,0 +1,10 @@
+{
+  "name": "@workspace/discord-bots",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node src/index.mjs",
+    "start": "node src/index.mjs"
+  }
+}
