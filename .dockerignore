@@ -1,0 +1,7 @@
+node_modules
+artifacts/discord-bot
+artifacts/api-server
+artifacts/mockup-sandbox
+artifacts/discord-bots
+.git
+*.log
